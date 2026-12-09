@@ -21,7 +21,7 @@ concurrency:
 jobs:
   benchmark:
     if: >-
-      github.event_name == 'workflow_dispatch' || github.event.head_commit.message == 'fix: bootstrap workflow syntax'
+      github.event_name == 'workflow_dispatch' || github.event.head_commit.message == 'test: run Qwen3.5 4B CPU comparison'
     runs-on: ubuntu-latest
     timeout-minutes: 25
     env:
@@ -51,7 +51,7 @@ jobs:
           exit 1
       - name: Benchmark CPU inference
         env:
-          MODEL: ${{ inputs.model || 'qwen3.5:2b' }}
+          MODEL: ${{ inputs.model || 'qwen3.5:4b' }}
         run: python benchmark.py --model "$MODEL"
       - name: Publish job summary
         if: always()
