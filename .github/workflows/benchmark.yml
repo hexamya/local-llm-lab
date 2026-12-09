@@ -20,7 +20,8 @@ concurrency:
   cancel-in-progress: false
 jobs:
   benchmark:
-    if: github.event_name == 'workflow_dispatch' || github.event.head_commit.message == 'feat: bootstrap Local LLM Lab and first CPU benchmark'
+    if: >-
+      github.event_name == 'workflow_dispatch' || github.event.head_commit.message == 'fix: bootstrap workflow syntax'
     runs-on: ubuntu-latest
     timeout-minutes: 25
     env:
