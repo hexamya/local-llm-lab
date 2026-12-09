@@ -9,7 +9,13 @@ on:
           - 'qwen3.5:2b'
           - 'qwen3.5:0.8b'
           - 'qwen3.5:4b'
+          - 'qwen3.5:9b'
         default: 'qwen3.5:2b'
+      thinking:
+        description: Inference mode
+        type: choice
+        options: ['off', 'on', 'both']
+        default: 'off'
   push:
     branches: [main]
     paths: ['.github/workflows/benchmark.yml']
@@ -21,7 +27,7 @@ concurrency:
 jobs:
   benchmark:
     if: >-
-      github.event_name == 'workflow_dispatch' || github.event.head_commit.message == 'test: run Qwen3.5 4B CPU comparison'
+      github.event_name == 'workflow_dispatch' || github.event.head_commit.message == 'test: compare Qwen3.5 9B with and without thinking'
     runs-on: ubuntu-latest
     timeout-minutes: 25
     env:
@@ -51,8 +57,16 @@ jobs:
           exit 1
       - name: Benchmark CPU inference
         env:
-          MODEL: ${{ inputs.model || 'qwen3.5:4b' }}
-        run: python benchmark.py --model "$MODEL"
+          MODEL: ${{ inputs.model || 'qwen3.5:9b' }}
+          THINKING: ${{ inputs.thinking || 'both' }}
+        run: |
+          status=0
+          if [ "$THINKING" != on ]; then python benchmark.py --model "$MODEL" || status=1; fi
+          if [ "$THINKING" != off ]; then
+            ollama stop "$MODEL" || true
+            python benchmark.py --model "$MODEL" --think || status=1
+          fi
+          exit "$status"
       - name: Publish job summary
         if: always()
         run: |
@@ -63,4 +77,4 @@ jobs:
           name: llm-benchmark-results
           path: results/
           if-no-files-found: warn
-          retention-days: 7
+          retention-days: 30
