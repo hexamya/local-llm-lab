@@ -15,7 +15,7 @@ on:
         description: Inference mode
         type: choice
         options: ['off', 'on', 'both']
-        default: 'off'
+        default: 'both'
   push:
     branches: [main]
     paths: ['.github/workflows/benchmark.yml']
@@ -27,9 +27,16 @@ concurrency:
 jobs:
   benchmark:
     if: >-
-      github.event_name == 'workflow_dispatch' || github.event.head_commit.message == 'test: compare Qwen3.5 9B with and without thinking'
+      github.event_name == 'workflow_dispatch' || github.event.head_commit.message == 'feat: expand 9B agent evaluation with 8K context and hardware diagnostics'
+    name: ${{ matrix.mode }} / shard ${{ matrix.shard }}
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      max-parallel: 2
+      matrix:
+        shard: [1, 2, 3, 4]
+        mode: ['off', 'on']
     env:
       OLLAMA_HOST: '127.0.0.1:11434'
       OLLAMA_NO_CLOUD: '1'
@@ -40,6 +47,12 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
+      - name: Hardware diagnostics
+        run: |
+          free -h
+          lscpu
+          df -h .
+          cat /proc/meminfo | head -n 5
       - name: Unit tests
         run: python -m unittest discover -s tests -v
       - name: Install Ollama
@@ -56,17 +69,17 @@ jobs:
           cat "$RUNNER_TEMP/ollama.log"
           exit 1
       - name: Benchmark CPU inference
+        timeout-minutes: 50
         env:
           MODEL: ${{ inputs.model || 'qwen3.5:9b' }}
           THINKING: ${{ inputs.thinking || 'both' }}
+          MODE: ${{ matrix.mode }}
+          SHARD: ${{ matrix.shard }}
         run: |
-          status=0
-          if [ "$THINKING" != on ]; then python benchmark.py --model "$MODEL" || status=1; fi
-          if [ "$THINKING" != off ]; then
-            ollama stop "$MODEL" || true
-            python benchmark.py --model "$MODEL" --think || status=1
-          fi
-          exit "$status"
+          if [ "$THINKING" != both ] && [ "$THINKING" != "$MODE" ]; then exit 0; fi
+          args=(--model "$MODEL" --context 8192 --thinking-budget 2048 --shard "$SHARD")
+          if [ "$MODE" = on ]; then args+=(--think); fi
+          python benchmark.py "${args[@]}"
       - name: Publish job summary
         if: always()
         run: |
@@ -74,7 +87,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: llm-benchmark-results
+          name: llm-benchmark-results-${{ matrix.mode }}-${{ matrix.shard }}
           path: results/
           if-no-files-found: warn
           retention-days: 30

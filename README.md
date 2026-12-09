@@ -1,20 +1,20 @@
 # Local LLM Lab
 
-A small, reproducible CPU inference laboratory for open-weight models using Ollama and GitHub Actions. No paid inference API, no personal data, no persistent model server.
+Reproducible CPU inference experiments on open-weight Qwen models with Ollama and GitHub Actions. No paid inference API, real personal data, or persistent server.
 
-## Run on GitHub
+## Agent evaluation v2
 
-Open Actions → Local LLM benchmark → Run workflow. Start with `qwen3.5:2b`. The job installs Ollama, downloads a single model, and runs five synthetic tests. Download the JSON and Markdown results from the run's artifacts; the summary also shows speed and memory. Runs are manual (except explicit one-time comparison commits) and limited to 25 minutes. Check GitHub usage and policies before running. Standard public runners are free subject to applicable limits and terms; private runners consume account compute allowance.
+20 synthetic tasks covering exact arithmetic, structured extraction, dependencies, deadlines, uncertainty, Persian, cross-project reasoning, untrusted notes, multi-note synthesis and a longer notebook with distractors. Five cases per shard, four shards per inference mode. 8K context; 128 direct tokens or 2048 thinking tokens (reasoning included). Results include first visible answer latency, first activity, throughput, system peak RAM, hardware capacity, model digest, final answers, automatic checks and manual-review flags. Empty answers fail; truncated outputs are separately flagged. Manual tasks require human judgment. Throughput includes reasoning tokens. This is not a standardized benchmark. Previous runs used different context/budget and are not directly comparable.
 
-## Local run (Linux)
+## Run
 
-Install Ollama from its official site. Start `OLLAMA_NO_CLOUD=1 ollama serve` on localhost, then run:
+Actions → Local LLM benchmark → Run workflow. Choose a model and mode. Automatic one-time comparison commit runs 9B in both modes. Up to two parallel jobs; 60-minute job cap and 50-minute benchmark step cap. Each selected shard downloads its model; artifacts are named by mode/shard and retained for 30 days. Each task is checkpointed to JSON and Markdown. Unselected mode jobs skip inference (they may still initialize unless filtered). 9B/8K is refused if pre-download available RAM is below 10000 MiB; this conservative check does not guarantee absence of OOM. Public runners are subject to GitHub policies and limits. Private repositories consume account allowance. Never add personal notes or credentials to this public project.
+
+Local Linux example (with Ollama already running at localhost, cloud disabled):
 
 ```bash
 python -m unittest discover -s tests -v
-python benchmark.py --model qwen3.5:2b
+python benchmark.py --model qwen3.5:9b --context 8192 --thinking-budget 2048 --shard 1 --think
 ```
 
-## Method
-
-Compare 0.8B, 2B, 4B and 9B Qwen3.5 models with the same prompts, 2048 context, temperature zero and CPU-only settings. Non-thinking mode uses a 128-token generation limit; optional thinking mode uses 512 tokens (including reasoning), so quality and latency comparisons also reflect the different generation budgets. The model is unloaded between modes. TTFT measures first visible answer text; first_activity_seconds records the first thinking or answer event. The report retains final answers only. Thinking-mode throughput counts all generated tokens, including reasoning. Select off, on or both in the manual workflow. Model tags may change; the report records the resolved digest and runtime version. TTFT is client-observed and includes cold loading when applicable; tokens/s uses Ollama's generation metrics. Peak memory is sampled system-wide, not model process RSS. Three toy tests are scored automatically; Persian summary and agent recommendation require human review. These are smoke tests, not comprehensive quality benchmarks. No credentials or real notes should be used in a public repo. Ollama installation follows the official installer; this first version does not pin the installer version.
+Model tags and the official installer can change; resolved model digest and Ollama version are recorded. Each shard starts cold on a separate runner. CPU model and runtime differences affect comparisons.
